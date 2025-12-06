@@ -106,6 +106,13 @@ func (conn *Conn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx
 	return conn.Conn.(driver.ConnBeginTx).BeginTx(ctx, opts)
 }
 
+func (conn *Conn) CheckNamedValue(nv *driver.NamedValue) error {
+	if nvc, ok := conn.Conn.(driver.NamedValueChecker); ok {
+		return nvc.CheckNamedValue(nv)
+	}
+	return driver.ErrSkip
+}
+
 // ExecerContext implements a database/sql.driver.ExecerContext
 type ExecerContext struct {
 	*Conn
@@ -323,6 +330,20 @@ func (stmt *Stmt) Close() error                                    { return stmt
 func (stmt *Stmt) NumInput() int                                   { return stmt.Stmt.NumInput() }
 func (stmt *Stmt) Exec(args []driver.Value) (driver.Result, error) { return stmt.Stmt.Exec(args) }
 func (stmt *Stmt) Query(args []driver.Value) (driver.Rows, error)  { return stmt.Stmt.Query(args) }
+
+func (stmt *Stmt) ColumnConverter(idx int) driver.ValueConverter {
+	if c, ok := stmt.Stmt.(driver.ColumnConverter); ok {
+		return c.ColumnConverter(idx)
+	}
+	return driver.DefaultParameterConverter
+}
+
+func (stmt *Stmt) CheckNamedValue(nv *driver.NamedValue) error {
+	if nvc, ok := stmt.Stmt.(driver.NamedValueChecker); ok {
+		return nvc.CheckNamedValue(nv)
+	}
+	return driver.ErrSkip
+}
 
 // Wrap is used to create a new instrumented driver, it takes a vendor specific driver, and a Hooks instance to produce a new driver instance.
 // It's usually used inside a sql.Register() statement
